@@ -1,4 +1,4 @@
-import { getRandomNumber } from './util.js';
+import { getRandomNumber } from './get-random-int.js';
 
 let photos = [];
 const messages = [
