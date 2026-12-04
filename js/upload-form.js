@@ -1,5 +1,6 @@
 import { resetScale } from './scale.js';
 import { resetEffects } from './effects.js';
+import { sendData } from './api.js';
 
 const MAX_HASHTAGS = 5;
 const MAX_COMMENT_LENGTH = 140;
@@ -11,6 +12,7 @@ const overlay = form.querySelector('.img-upload__overlay');
 const cancelButton = form.querySelector('#upload-cancel');
 const hashtagsInput = form.querySelector('.text__hashtags');
 const descriptionInput = form.querySelector('.text__description');
+const submitButton = form.querySelector('#upload-submit');
 
 const pristine = new Pristine(form, {
   classTo: 'img-upload__field-wrapper',
@@ -120,8 +122,50 @@ cancelButton.addEventListener('click', closeForm);
 hashtagsInput.addEventListener('keydown', onFieldKeydown);
 descriptionInput.addEventListener('keydown', onFieldKeydown);
 
-form.addEventListener('submit', (evt) => {
-  if (!pristine.validate()) {
-    evt.preventDefault();
+const showMessage = (name) => {
+  const element = document.querySelector('#' + name).content.querySelector('.' + name).cloneNode(true);
+
+  const closeMessage = () => {
+    element.remove();
+    document.removeEventListener('keydown', onMessageEscPress, true);
+  };
+
+  function onMessageEscPress(evt) {
+    if (evt.key === 'Escape') {
+      evt.stopPropagation();
+      closeMessage();
+    }
   }
+
+  element.querySelector('.' + name + '__button').addEventListener('click', closeMessage);
+  element.addEventListener('click', (evt) => {
+    if (!evt.target.closest('.' + name + '__inner')) {
+      closeMessage();
+    }
+  });
+  document.addEventListener('keydown', onMessageEscPress, true);
+
+  document.body.append(element);
+};
+
+form.addEventListener('submit', (evt) => {
+  evt.preventDefault();
+
+  if (!pristine.validate()) {
+    return;
+  }
+
+  submitButton.disabled = true;
+
+  sendData(new FormData(form))
+    .then(() => {
+      closeForm();
+      showMessage('success');
+    })
+    .catch(() => {
+      showMessage('error');
+    })
+    .finally(() => {
+      submitButton.disabled = false;
+    });
 });
