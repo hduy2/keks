@@ -13,6 +13,7 @@ const cancelButton = form.querySelector('#upload-cancel');
 const hashtagsInput = form.querySelector('.text__hashtags');
 const descriptionInput = form.querySelector('.text__description');
 const submitButton = form.querySelector('#upload-submit');
+const preview = form.querySelector('.img-upload__preview img');
 
 const pristine = new Pristine(form, {
   classTo: 'img-upload__field-wrapper',
@@ -98,6 +99,8 @@ const onFieldKeydown = (evt) => {
 };
 
 const openForm = () => {
+  preview.src = URL.createObjectURL(fileInput.files[0]);
+
   overlay.classList.remove('hidden');
   document.body.classList.add('modal-open');
 
@@ -109,6 +112,8 @@ const closeForm = () => {
   document.body.classList.remove('modal-open');
 
   document.removeEventListener('keydown', onEscPress);
+
+  URL.revokeObjectURL(preview.src);
 
   form.reset();
   fileInput.value = '';
