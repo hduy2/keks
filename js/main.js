@@ -1,4 +1,4 @@
-import { render } from './mini-pictures.js';
+import { renderPictures } from './mini-pictures.js';
 import './upload-form.js';
 
-render();
+renderPictures();

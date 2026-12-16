@@ -3,45 +3,47 @@ const EFFECTS = {
   sepia: { filter: 'sepia', min: 0, max: 1, step: 0.1, unit: '' },
   marvin: { filter: 'invert', min: 0, max: 100, step: 1, unit: '%' },
   phobos: { filter: 'blur', min: 0, max: 3, step: 0.1, unit: 'px' },
-  heat: { filter: 'brightness', min: 1, max: 3, step: 0.1, unit: '' }
+  heat: { filter: 'brightness', min: 1, max: 3, step: 0.1, unit: '' },
 };
 
-const preview = document.querySelector('.img-upload__preview img');
-const effectsList = document.querySelector('.effects__list');
-const effectLevel = document.querySelector('.img-upload__effect-level');
-const effectValue = document.querySelector('.effect-level__value');
-const slider = document.querySelector('.effect-level__slider');
+const DEFAULT_EFFECT = 'none';
 
-let currentEffect = 'none';
+const previewElement = document.querySelector('.img-upload__preview img');
+const effectsListElement = document.querySelector('.effects__list');
+const effectLevelElement = document.querySelector('.img-upload__effect-level');
+const effectValueElement = document.querySelector('.effect-level__value');
+const sliderElement = document.querySelector('.effect-level__slider');
 
-noUiSlider.create(slider, {
+let currentEffect = DEFAULT_EFFECT;
+
+noUiSlider.create(sliderElement, {
   range: { min: 0, max: 1 },
   start: 1,
   step: 0.1,
-  connect: 'lower'
+  connect: 'lower',
 });
 
 const resetEffects = () => {
-  currentEffect = 'none';
-  preview.style.filter = '';
-  effectValue.value = '';
-  effectLevel.classList.add('hidden');
+  currentEffect = DEFAULT_EFFECT;
+  previewElement.style.filter = '';
+  effectValueElement.value = '';
+  effectLevelElement.classList.add('hidden');
 };
 
-slider.noUiSlider.on('update', () => {
-  if (currentEffect === 'none') {
+sliderElement.noUiSlider.on('update', () => {
+  if (currentEffect === DEFAULT_EFFECT) {
     return;
   }
 
   const effect = EFFECTS[currentEffect];
-  const value = slider.noUiSlider.get();
+  const value = Number(sliderElement.noUiSlider.get());
 
-  effectValue.value = value;
-  preview.style.filter = effect.filter + '(' + value + effect.unit + ')';
+  effectValueElement.value = value;
+  previewElement.style.filter = `${effect.filter}(${value}${effect.unit})`;
 });
 
-effectsList.addEventListener('change', (evt) => {
-  if (evt.target.value === 'none') {
+effectsListElement.addEventListener('change', (evt) => {
+  if (evt.target.value === DEFAULT_EFFECT) {
     resetEffects();
     return;
   }
@@ -49,11 +51,11 @@ effectsList.addEventListener('change', (evt) => {
   currentEffect = evt.target.value;
   const effect = EFFECTS[currentEffect];
 
-  effectLevel.classList.remove('hidden');
-  slider.noUiSlider.updateOptions({
+  effectLevelElement.classList.remove('hidden');
+  sliderElement.noUiSlider.updateOptions({
     range: { min: effect.min, max: effect.max },
     step: effect.step,
-    start: effect.max
+    start: effect.max,
   });
 });
 
