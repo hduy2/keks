@@ -6,88 +6,69 @@ const MAX_HASHTAGS = 5;
 const MAX_COMMENT_LENGTH = 140;
 const HASHTAG_REGEXP = /^#[a-zа-яё0-9]{1,19}$/i;
 
-const form = document.querySelector('.img-upload__form');
-const fileInput = form.querySelector('.img-upload__input');
-const overlay = form.querySelector('.img-upload__overlay');
-const cancelButton = form.querySelector('#upload-cancel');
-const hashtagsInput = form.querySelector('.text__hashtags');
-const descriptionInput = form.querySelector('.text__description');
-const submitButton = form.querySelector('#upload-submit');
-const preview = form.querySelector('.img-upload__preview img');
+const formElement = document.querySelector('.img-upload__form');
+const fileInputElement = formElement.querySelector('.img-upload__input');
+const overlayElement = formElement.querySelector('.img-upload__overlay');
+const cancelButtonElement = formElement.querySelector('#upload-cancel');
+const hashtagsInputElement = formElement.querySelector('.text__hashtags');
+const descriptionInputElement = formElement.querySelector('.text__description');
+const submitButtonElement = formElement.querySelector('#upload-submit');
+const previewElement = formElement.querySelector('.img-upload__preview img');
+const effectPreviewElements = formElement.querySelectorAll('.effects__preview');
 
-const pristine = new Pristine(form, {
+const pristine = new Pristine(formElement, {
   classTo: 'img-upload__field-wrapper',
   errorTextParent: 'img-upload__field-wrapper',
-  errorTextClass: 'img-upload__error'
+  errorTextClass: 'img-upload__error',
 });
 
-const getHashtags = (value) => {
-  const text = value.trim();
+const parseHashtags = (value) => {
+  const trimmedText = value.trim();
 
-  if (text === '') {
+  if (trimmedText === '') {
     return [];
   }
 
-  return text.split(/\s+/);
+  return trimmedText.split(/\s+/);
 };
 
-const checkHashtagsFormat = (value) => {
-  const hashtags = getHashtags(value);
+const checkHashtagsFormat = (value) => parseHashtags(value).every((hashtag) => HASHTAG_REGEXP.test(hashtag));
 
-  for (let i = 0; i < hashtags.length; i++) {
-    if (!HASHTAG_REGEXP.test(hashtags[i])) {
-      return false;
-    }
-  }
-
-  return true;
-};
-
-const checkHashtagsCount = (value) => {
-  return getHashtags(value).length <= MAX_HASHTAGS;
-};
+const checkHashtagsCount = (value) => parseHashtags(value).length <= MAX_HASHTAGS;
 
 const checkHashtagsUnique = (value) => {
-  const hashtags = getHashtags(value);
-
-  for (let i = 0; i < hashtags.length; i++) {
-    for (let j = i + 1; j < hashtags.length; j++) {
-      if (hashtags[i].toLowerCase() === hashtags[j].toLowerCase()) {
-        return false;
-      }
-    }
-  }
-
-  return true;
+  const normalizedHashtags = parseHashtags(value).map((hashtag) => hashtag.toLowerCase());
+  return new Set(normalizedHashtags).size === normalizedHashtags.length;
 };
 
-const checkDescription = (value) => {
-  return value.length <= MAX_COMMENT_LENGTH;
-};
+const checkDescriptionLength = (value) => value.length <= MAX_COMMENT_LENGTH;
 
 pristine.addValidator(
-  hashtagsInput,
+  hashtagsInputElement,
   checkHashtagsFormat,
   'Хэш-тег начинается с #, состоит из букв и цифр, длина до 20 символов, хэш-теги разделяются пробелами'
 );
 pristine.addValidator(
-  hashtagsInput,
+  hashtagsInputElement,
   checkHashtagsCount,
-  'Нельзя указать больше ' + MAX_HASHTAGS + ' хэш-тегов'
+  `Нельзя указать больше ${MAX_HASHTAGS} хэш-тегов`
 );
 pristine.addValidator(
-  hashtagsInput,
+  hashtagsInputElement,
   checkHashtagsUnique,
   'Хэш-теги не должны повторяться'
 );
 pristine.addValidator(
-  descriptionInput,
-  checkDescription,
-  'Комментарий не может быть длиннее ' + MAX_COMMENT_LENGTH + ' символов'
+  descriptionInputElement,
+  checkDescriptionLength,
+  `Комментарий не может быть длиннее ${MAX_COMMENT_LENGTH} символов`
 );
 
-const onEscPress = (evt) => {
-  if (evt.key === 'Escape') {
+const isMessageOpened = () => Boolean(document.querySelector('.error, .success'));
+
+const onDocumentKeydown = (evt) => {
+  if (evt.key === 'Escape' && !isMessageOpened()) {
+    evt.preventDefault();
     closeForm();
   }
 };
@@ -99,70 +80,85 @@ const onFieldKeydown = (evt) => {
 };
 
 const openForm = () => {
-  preview.src = URL.createObjectURL(fileInput.files[0]);
+  const file = fileInputElement.files[0];
 
-  overlay.classList.remove('hidden');
+  if (!file) {
+    return;
+  }
+
+  const imageUrl = URL.createObjectURL(file);
+  previewElement.src = imageUrl;
+
+  effectPreviewElements.forEach((effectPreviewElement) => {
+    effectPreviewElement.style.backgroundImage = `url("${imageUrl}")`;
+  });
+
+  overlayElement.classList.remove('hidden');
   document.body.classList.add('modal-open');
 
-  document.addEventListener('keydown', onEscPress);
+  document.addEventListener('keydown', onDocumentKeydown);
 };
 
-const closeForm = () => {
-  overlay.classList.add('hidden');
+function closeForm() {
+  overlayElement.classList.add('hidden');
   document.body.classList.remove('modal-open');
 
-  document.removeEventListener('keydown', onEscPress);
+  document.removeEventListener('keydown', onDocumentKeydown);
 
-  URL.revokeObjectURL(preview.src);
+  if (previewElement.src.startsWith('blob:')) {
+    URL.revokeObjectURL(previewElement.src);
+  }
 
-  form.reset();
-  fileInput.value = '';
+  formElement.reset();
+  fileInputElement.value = '';
   pristine.reset();
   resetScale();
   resetEffects();
-};
+}
 
-fileInput.addEventListener('change', openForm);
-cancelButton.addEventListener('click', closeForm);
-hashtagsInput.addEventListener('keydown', onFieldKeydown);
-descriptionInput.addEventListener('keydown', onFieldKeydown);
+fileInputElement.addEventListener('change', openForm);
+cancelButtonElement.addEventListener('click', closeForm);
+hashtagsInputElement.addEventListener('keydown', onFieldKeydown);
+descriptionInputElement.addEventListener('keydown', onFieldKeydown);
 
-const showMessage = (name) => {
-  const element = document.querySelector('#' + name).content.querySelector('.' + name).cloneNode(true);
+const showMessage = (type) => {
+  const messageElement = document.querySelector(`#${type}`).content.querySelector(`.${type}`).cloneNode(true);
+  const closeButtonElement = messageElement.querySelector(`.${type}__button`);
 
-  const closeMessage = () => {
-    element.remove();
-    document.removeEventListener('keydown', onMessageEscPress, true);
-  };
-
-  function onMessageEscPress(evt) {
+  const onMessageKeydown = (evt) => {
     if (evt.key === 'Escape') {
+      evt.preventDefault();
       evt.stopPropagation();
       closeMessage();
     }
+  };
+
+  function closeMessage() {
+    messageElement.remove();
+    document.removeEventListener('keydown', onMessageKeydown);
   }
 
-  element.querySelector('.' + name + '__button').addEventListener('click', closeMessage);
-  element.addEventListener('click', (evt) => {
-    if (!evt.target.closest('.' + name + '__inner')) {
+  closeButtonElement.addEventListener('click', closeMessage);
+  messageElement.addEventListener('click', (evt) => {
+    if (!evt.target.closest(`.${type}__inner`)) {
       closeMessage();
     }
   });
-  document.addEventListener('keydown', onMessageEscPress, true);
+  document.addEventListener('keydown', onMessageKeydown);
 
-  document.body.append(element);
+  document.body.append(messageElement);
 };
 
-form.addEventListener('submit', (evt) => {
+formElement.addEventListener('submit', (evt) => {
   evt.preventDefault();
 
   if (!pristine.validate()) {
     return;
   }
 
-  submitButton.disabled = true;
+  submitButtonElement.disabled = true;
 
-  sendData(new FormData(form))
+  sendData(new FormData(formElement))
     .then(() => {
       closeForm();
       showMessage('success');
@@ -171,6 +167,6 @@ form.addEventListener('submit', (evt) => {
       showMessage('error');
     })
     .finally(() => {
-      submitButton.disabled = false;
+      submitButtonElement.disabled = false;
     });
 });
