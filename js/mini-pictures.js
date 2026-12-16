@@ -1,8 +1,13 @@
 import { getData } from './api.js';
 import { openBigPicture } from './mainphoto.js';
 
+const RANDOM_PHOTOS_COUNT = 10;
+const RENDER_DELAY = 500;
+
 const picturesBlock = document.querySelector('.pictures');
 const template = document.querySelector('#picture').content.querySelector('.picture');
+const filtersBlock = document.querySelector('.img-filters');
+const filtersForm = filtersBlock.querySelector('.img-filters__form');
 
 function create(photo) {
   const element = template.cloneNode(true);
@@ -30,17 +35,75 @@ function showLoadError() {
   document.body.append(element);
 }
 
+function debounce(callback, delay) {
+  let timeoutId;
+
+  return (...args) => {
+    clearTimeout(timeoutId);
+    timeoutId = setTimeout(() => callback(...args), delay);
+  };
+}
+
+function getRandomPhotos(photos) {
+  const rest = photos.slice();
+  const result = [];
+
+  while (result.length < RANDOM_PHOTOS_COUNT && rest.length > 0) {
+    const index = Math.floor(Math.random() * rest.length);
+    result.push(rest.splice(index, 1)[0]);
+  }
+
+  return result;
+}
+
+function getDiscussedPhotos(photos) {
+  return photos.slice().sort((a, b) => b.comments.length - a.comments.length);
+}
+
+const filters = {
+  'filter-default': (photos) => photos,
+  'filter-random': getRandomPhotos,
+  'filter-discussed': getDiscussedPhotos
+};
+
+function clearPictures() {
+  picturesBlock.querySelectorAll('.picture').forEach((picture) => picture.remove());
+}
+
+function showPictures(photos) {
+  const fragment = document.createDocumentFragment();
+
+  for (let i = 0; i < photos.length; i++) {
+    const picture = create(photos[i]);
+    fragment.appendChild(picture);
+  }
+
+  picturesBlock.appendChild(fragment);
+}
+
 function render() {
   getData()
     .then((photos) => {
-      const fragment = document.createDocumentFragment();
+      const updatePictures = debounce((filterId) => {
+        clearPictures();
+        showPictures(filters[filterId](photos));
+      }, RENDER_DELAY);
 
-      for (let i = 0; i < photos.length; i++) {
-        const picture = create(photos[i]);
-        fragment.appendChild(picture);
-      }
+      showPictures(photos);
+      filtersBlock.classList.remove('img-filters--inactive');
 
-      picturesBlock.appendChild(fragment);
+      filtersForm.addEventListener('click', (evt) => {
+        const button = evt.target.closest('.img-filters__button');
+
+        if (!button) {
+          return;
+        }
+
+        filtersForm.querySelector('.img-filters__button--active').classList.remove('img-filters__button--active');
+        button.classList.add('img-filters__button--active');
+
+        updatePictures(button.id);
+      });
     })
     .catch(showLoadError);
 }
